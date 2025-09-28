@@ -20,6 +20,7 @@ import {
   Clock,
   Database
 } from 'lucide-react';
+import { convertFileToBase64 } from '../utils';
 
 
 const mockKnowledgeBases = [
@@ -152,24 +153,137 @@ class SensayAdminAPI {
   }
 
   async getKnowledgeBases(replicaUuid) {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1200));
-    return {
-      success: true,
-      items: mockKnowledgeBases.filter(kb => kb.replica_uuid === replicaUuid)
-    };
+    try {
+        // Replace with your actual API endpoint
+        const response = await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base`, {
+          method: 'GET', // HTTP method
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ORGANIZATION-SECRET':this.apiKey
+          },
+        });
+
+        // Parse the JSON response
+        const data = await response.json();
+    
+        // Check if the response is successful
+        if (!data.success) {
+          throw new Error(`HTTP error! Status: ${response.success}`);
+        }
+    
+    
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        // Return the data in a consistent format
+        return {
+          success: true,
+          items: data.items,
+          total: data.total
+        };
+      } catch (error) {
+        // Handle errors
+        console.error('Error fetching replica KDB:', error);
+        return {
+          success: false,
+          error: error.message,
+        };
+      }
   }
 
   async uploadKnowledgeBase(replicaUuid, file) {
-    // Simulate file upload
+    try {
+        // Replace with your actual API endpoint
+        const response = await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base`, {
+          method: 'POST', // HTTP method
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ORGANIZATION-SECRET':this.apiKey,
+            'X-API-Version':"2025-03-25"
+          },
+          body: JSON.stringify(
+            {
+                "title":"Listings in Newyork with their details",
+                "autoRefresh":false,
+                "filename":file?.name
+            }
+          )
+        });
+
+        // Parse the JSON response
+        const data = await response.json();
+    
+        // Check if the response is successful
+        if (!data.success) {
+          throw new Error(`HTTP error! Status: ${response.success}`);
+        }
+
+
+        convertFileToBase64(file)
+          .then(async base64 => {
+            console.log('Base64:', base64); // Log the Base64 string
+            const response2 = await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base/${data?.results[0]?.knowledgeBaseID}`, {
+                method: 'PATCH', // HTTP method
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-ORGANIZATION-SECRET':this.apiKey,
+                  'X-API-Version':"2025-03-25"
+                },
+                body: JSON.stringify(
+                  {
+                    "language": "en",
+                    "file": {
+                        "name": file?.name,
+                        "size": file?.size,
+                        "mimeType": file?.type,
+                        "screenshot": base64.replace(/^data:.*;base64,/, '')
+                      }
+                  }
+                )
+              });
+        
+            // Return the data in a consistent format
+            this.getReplicas();
+          })
+
+      } catch (error) {
+        // Handle errors
+        console.error('Error fetching replicas:', error);
+        return {
+          success: false,
+          error: error.message,
+        };
+      }
     await new Promise(resolve => setTimeout(resolve, 2000));
     return { success: true, knowledgeBaseID: Date.now() };
   }
 
   async deleteKnowledgeBase(replicaUuid, kbId) {
-    // Simulate deletion
-    await new Promise(resolve => setTimeout(resolve, 800));
-    return { success: true };
+    try {
+        // Replace with your actual API endpoint
+        const response = await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base/${kbId}`, {
+          method: 'DELETE', // HTTP method
+          headers: {
+            'X-ORGANIZATION-SECRET':this.apiKey,
+            "X-API-Version": "2025-03-25"
+          },
+        });
+
+        // Parse the JSON response
+        const data = await response.json();
+    
+        // Check if the response is successful
+        if (!data.success) {
+          throw new Error(`HTTP error! Status: ${response.success}`);
+        }
+        await new Promise(resolve => setTimeout(resolve, 800));
+        return { success: true };
+      } catch (error) {
+        // Handle errors
+        console.error('Error fetching replica KDB:', error);
+        return {
+          success: false,
+          error: error.message,
+        };
+      }
   }
 }
 
@@ -388,7 +502,7 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
 
   const handleUpload = async () => {
     if (!selectedFile || !replica) return;
-    
+    console.log(selectedFile)
     setIsUploading(true);
     try {
       await onUploadKB(replica.uuid, selectedFile);
@@ -468,7 +582,7 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
           <div className="flex space-x-3 pt-6">
             <button
               onClick={onClose}
-              className="flex-1 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+              className="flex-1 py-3 cursor-pointer border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
               disabled={isUploading}
             >
               Cancel
@@ -476,7 +590,7 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
             <button
               onClick={handleUpload}
               disabled={!selectedFile || isUploading}
-              className="flex-1 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 transition-colors flex items-center justify-center space-x-2"
+              className="flex-1 py-3 cursor-pointer bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 transition-colors flex items-center justify-center space-x-2"
             >
               {isUploading ? (
                 <>
@@ -534,9 +648,11 @@ const KnowledgeBaseListModal = ({ isOpen, onClose, replica, onDeleteKB }) => {
 
   const getStatusColor = (status) => {
     switch (status) {
+      case 'NEW': return 'text-blue-600 bg-blue-100';
+      case 'FILE_UPLOADED': return 'text-purple-600 bg-purple-100';
       case 'READY': return 'text-green-600 bg-green-100';
       case 'PROCESSING': return 'text-yellow-600 bg-yellow-100';
-      case 'ERROR': return 'text-red-600 bg-red-100';
+      case 'UNPROCESSABLE': return 'text-red-600 bg-red-100';
       default: return 'text-gray-600 bg-gray-100';
     }
   };
@@ -596,12 +712,12 @@ const KnowledgeBaseListModal = ({ isOpen, onClose, replica, onDeleteKB }) => {
                       {kb.title || kb.filename || 'Untitled'}
                     </h4>
                     <p className="text-sm text-gray-500 truncate">
-                      {kb.description || 'No description'}
+                      {kb.summary || 'No description'}
                     </p>
                     <div className="flex items-center space-x-4 mt-1 text-xs text-gray-400">
                       <span>ID: {kb.id}</span>
                       <span>Type: {kb.type}</span>
-                      <span>Created: {new Date(kb.created_at).toLocaleDateString()}</span>
+                      <span>Created: {new Date(kb.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
                   
