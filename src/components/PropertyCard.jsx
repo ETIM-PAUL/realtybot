@@ -2,7 +2,7 @@ import { translations } from "../utils";
 import { Send, Home, Calendar, Globe, MapPin, Bed, Bath, Square, DollarSign, Video, Phone, Mail, Clock, Star, Filter, X } from 'lucide-react';
 
 
-export const PropertyCard = ({ property, language, onScheduleTour, onViewDetails }) => {
+const PropertyCard = ({ property, language, onScheduleTour, onViewDetails }) => {
     const t = translations[language];
   
     return (
@@ -87,3 +87,5 @@ export const PropertyCard = ({ property, language, onScheduleTour, onViewDetails
       </div>
     );
   };
+
+export default PropertyCard;

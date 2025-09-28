@@ -21,54 +21,6 @@ import {
   Database
 } from 'lucide-react';
 
-// Mock Data
-const mockReplicas = [
-  {
-    uuid: '12345678-1234-1234-1234-123456789abc',
-    name: 'RealtyBot AI Assistant',
-    owner_uuid: 'owner-123',
-    private: false,
-    created_at: '2025-09-28T10:30:00Z',
-    short_description: 'Your multilingual real estate expert',
-    greeting: 'Hello! I\'m your AI real estate assistant.',
-    system_message: 'You are a helpful real estate assistant...',
-    model: 'gpt-4o',
-    purpose: 'Real Estate Assistant',
-    chat_count: 156,
-    kb_count: 5,
-    status: 'active'
-  },
-  {
-    uuid: '87654321-4321-4321-4321-987654321def',
-    name: 'Property Valuation Bot',
-    owner_uuid: 'owner-456',
-    private: true,
-    created_at: '2025-09-25T14:22:00Z',
-    short_description: 'Specialized in property valuation and market analysis',
-    greeting: 'Hi! I can help you with property valuations.',
-    system_message: 'You are an expert in property valuation...',
-    model: 'gpt-4',
-    purpose: 'Property Valuation',
-    chat_count: 89,
-    kb_count: 12,
-    status: 'active'
-  },
-  {
-    uuid: '11111111-2222-3333-4444-555555555555',
-    name: 'Legal Assistant Bot',
-    owner_uuid: 'owner-789',
-    private: true,
-    created_at: '2025-09-20T09:15:00Z',
-    short_description: 'Real estate legal guidance and documentation',
-    greeting: 'Welcome! I can assist with real estate legal matters.',
-    system_message: 'You provide legal guidance for real estate...',
-    model: 'gpt-4o',
-    purpose: 'Legal Assistant',
-    chat_count: 45,
-    kb_count: 8,
-    status: 'training'
-  }
-];
 
 const mockKnowledgeBases = [
   {
@@ -785,10 +737,9 @@ const ReplicaAdminDashboard = () => {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="px-3 text-black py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
-              <option value="all">All Status</option>
-              <option value="active">Active</option>
-              <option value="training">Training</option>
-              <option value="inactive">Inactive</option>
+              <option value="all">All Visibility</option>
+              <option value="false">Public</option>
+              <option value="true">Private</option>
             </select>
           </div>
           
@@ -1013,7 +964,7 @@ const ReplicaAdminDashboard = () => {
                 <div>
                   <p className="text-sm text-gray-600">Total Chats</p>
                   <p className="text-2xl font-semibold text-gray-900">
-                    {replicas.reduce((sum, r) => sum + r.chat_history_count, 0)}
+                    {replicas.reduce((sum, r) => sum + Number(r?.chat_history_count), 0) ?? 0}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">

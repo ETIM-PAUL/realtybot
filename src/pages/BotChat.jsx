@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Home, Calendar, Globe, MapPin, Bed, Bath, Square, DollarSign, Video, Phone, Mail, Clock, Star, Filter, X } from 'lucide-react';
+import { Send, Home, Calendar, Globe, MapPin, Bed, Bath, Square, DollarSign, Video, Phone, Mail, Clock, Star, Filter, X, User } from 'lucide-react';
 import { translations } from '../utils';
-import { PropertyCard } from '../components/PropertyCard';
+import AccountModal from '../components/AccountModal';
+import PropertyCard from '../components/PropertyCard';
+import LanguageSelector from '../components/LanguageSelector';
+
 
 // Mock Data
 const mockProperties = [
@@ -109,47 +112,6 @@ const mockProperties = [
     }
   }
   
-  // Components
-  const LanguageSelector = ({ currentLang, onLanguageChange }) => {
-    const [isOpen, setIsOpen] = useState(false);
-    
-    const languages = [
-      { code: 'en', name: 'English', flag: '🇺🇸' },
-      { code: 'es', name: 'Español', flag: '🇪🇸' },
-      { code: 'fr', name: 'Français', flag: '🇫🇷' }
-    ];
-  
-    return (
-      <div className="relative">
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center space-x-2 px-3 py-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-        >
-          <Globe className="w-4 h-4" />
-          <span>{languages.find(l => l.code === currentLang)?.flag}</span>
-        </button>
-        
-        {isOpen && (
-          <div className="absolute top-full right-0 mt-2 bg-white border rounded-lg shadow-lg z-10 min-w-[120px]">
-            {languages.map(lang => (
-              <button
-                key={lang.code}
-                onClick={() => {
-                  onLanguageChange(lang.code);
-                  setIsOpen(false);
-                }}
-                className="w-full px-3 py-2 text-left hover:bg-gray-50 flex items-center space-x-2"
-              >
-                <span>{lang.flag}</span>
-                <span>{lang.name}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-  
   // Main App Component
   const RealtyBotApp = () => {
     const [messages, setMessages] = useState([]);
@@ -161,8 +123,9 @@ const mockProperties = [
     const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
     const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [selectedProperty, setSelectedProperty] = useState(null);
-    const [currentFilters, setCurrentFilters] = useState({});
-    
+    const [userDetails, setUserDetails] = useState(localStorage.getItem("user_details") ? JSON.parse(localStorage.getItem("user_details")) : {});
+    const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+
     const messagesEndRef = useRef(null);
     const sensayAPI = new SensayAPI('your-api-key'); // Replace with actual API key
     
@@ -284,28 +247,15 @@ const mockProperties = [
       };
       setMessages(prev => [...prev, confirmationMessage]);
     };
-  
-    const handleApplyFilters = (filters) => {
-      setCurrentFilters(filters);
-      const filtered = PropertySearchEngine.searchProperties(properties, {
-        minPrice: filters.minPrice ? parseInt(filters.minPrice) : undefined,
-        maxPrice: filters.maxPrice ? parseInt(filters.maxPrice) : undefined,
-        bedrooms: filters.bedrooms ? parseInt(filters.bedrooms) : undefined,
-        propertyType: filters.propertyType || undefined,
-        location: filters.location || undefined
-      });
-      setFilteredProperties(filtered);
-      
-      const filterMessage = {
-        id: Date.now().toString(),
-        content: `I've filtered the properties based on your criteria and found ${filtered.length} matches:`,
-        sender: 'bot',
-        timestamp: new Date(),
-        type: 'property',
-        data: filtered
-      };
-      setMessages(prev => [...prev, filterMessage]);
+    
+    const handleAccountModal = () => {
+      setIsAccountModalOpen(true);
     };
+    const handleLogout = () => {
+      localStorage.removeItem("user_details")
+      setUserDetails({});
+    };
+  
   
     const handleLanguageChange = (newLanguage) => {
       setCurrentLanguage(newLanguage);
@@ -389,8 +339,26 @@ const mockProperties = [
                 <p className="text-sm text-gray-500">Your multilingual real estate assistant</p>
               </div>
             </div>
-            
-            <div className="flex items-center space-x-3">            
+
+            <div className="flex items-center space-x-3"> 
+            {!userDetails?.id &&  
+            <button
+                onClick={handleAccountModal}
+                className="px-6 py-3 bg-blue-600 cursor-pointer text-white rounded-xl hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
+              >
+                <User className="w-4 h-4" />
+                <span>Sign Up</span>
+            </button>
+            }
+            {userDetails?.id &&  
+            <button
+                onClick={handleLogout}
+                className="px-6 py-3 bg-red-600 cursor-pointer text-white rounded-xl hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
+              >
+                <User className="w-4 h-4" />
+                <span>Logout</span>
+            </button>
+            }
               <LanguageSelector
                 currentLang={currentLanguage}
                 onLanguageChange={handleLanguageChange}
@@ -481,6 +449,10 @@ const mockProperties = [
               </div>
             </div>
           </div>
+        
+          {isAccountModalOpen &&
+            <AccountModal setUserDetails={setUserDetails} isOpen={isAccountModalOpen} onClose={() => setIsAccountModalOpen(false)} />
+          }
         </div>
       );
     };
