@@ -108,22 +108,95 @@ class SensayAdminAPI {
   constructor(apiKey, organizationSecret) {
     this.apiKey = apiKey;
     this.organizationSecret = organizationSecret;
-    this.baseUrl = 'https://api.sensay.io';
+    this.baseUrl = 'https://api.sensay.io/v1';
   }
 
   async createReplica(replicaData) {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1500));
-    return {
-      success: true,
-      uuid: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-    };
+    try {
+        // Replace with your actual API endpoint
+        const response = await fetch(`${this.baseUrl}/replicas`, {
+          method: 'POST', // HTTP method
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ORGANIZATION-SECRET':this.apiKey,
+            'X-API-Version':"2025-03-25"
+          },
+          body: JSON.stringify(
+            {
+                "name":replicaData?.name,
+                "purpose":replicaData?.purpose,
+                "shortDescription":replicaData?.shortDescription,
+                "greeting":replicaData?.greeting,
+                "type":"character",
+                "ownerID":replicaData?.ownerId,
+                "private":false,
+                "slug":replicaData?.slug,
+                "suggestedQuestions":["I'm looking for a 3-bedroom apartment under $500k"],
+                "llm":{
+                    "model":replicaData?.model,
+                    "systemMessage":"Concise, knowledgeable, empathetic and cheerful.",
+                    "tools":["getTokenInfo"]
+                },
+                "voicePreviewText":"Hi, I'm your Sensay replica! How can I assist you today?",
+                "isEveryConversationAccessibleBySupport":false
+                }
+          )
+        });
+
+        // Parse the JSON response
+        const data = await response.json();
+    
+        // Check if the response is successful
+        if (!data.success) {
+          throw new Error(`HTTP error! Status: ${response.success}`);
+        }
+    
+        // Return the data in a consistent format
+        this.getReplicas();
+      } catch (error) {
+        // Handle errors
+        console.error('Error fetching replicas:', error);
+        return {
+          success: false,
+          error: error.message,
+        };
+      }
   }
 
   async getReplicas() {
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 800));
-    return { success: true, items: mockReplicas, total: mockReplicas.length };
+    try {
+        // Replace with your actual API endpoint
+        const response = await fetch(`${this.baseUrl}/replicas`, {
+          method: 'GET', // HTTP method
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ORGANIZATION-SECRET':this.apiKey
+          },
+        });
+
+        // Parse the JSON response
+        const data = await response.json();
+    
+        // Check if the response is successful
+        if (!data.success) {
+          throw new Error(`HTTP error! Status: ${response.success}`);
+        }
+    
+    
+        // Return the data in a consistent format
+        return {
+          success: true,
+          items: data.items,
+          total: data.total
+        };
+      } catch (error) {
+        // Handle errors
+        console.error('Error fetching replicas:', error);
+        return {
+          success: false,
+          error: error.message,
+        };
+      }
   }
 
   async getKnowledgeBases(replicaUuid) {
@@ -154,10 +227,10 @@ const CreateReplicaModal = ({ isOpen, onClose, onCreateReplica }) => {
     name: '',
     purpose: '',
     shortDescription: '',
+    slug: '',
     greeting: '',
     ownerId: '',
     model: 'gpt-4o',
-    systemMessage: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -172,8 +245,8 @@ const CreateReplicaModal = ({ isOpen, onClose, onCreateReplica }) => {
         shortDescription: '',
         greeting: '',
         ownerId: '',
+        slug: '',
         model: 'gpt-4o',
-        systemMessage: ''
       });
       onClose();
     } finally {
@@ -184,128 +257,144 @@ const CreateReplicaModal = ({ isOpen, onClose, onCreateReplica }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-semibold text-gray-900">Create New Replica</h3>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="e.g., RealtyBot AI Assistant"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Purpose</label>
-                <input
-                  type="text"
-                  value={formData.purpose}
-                  onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="e.g., Real Estate Assistant"
-                />
-              </div>
+    <div className="fixed inset-0 bg-black bg-opacity-50 z-50">
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+        <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-xl font-semibold text-gray-900">Create New Replica</h3>
+              <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+                <X className="w-6 h-6" />
+              </button>
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Short Description</label>
-              <input
-                type="text"
-                value={formData.shortDescription}
-                onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Brief description of the replica's capabilities"
-              />
-            </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="e.g., RealtyBot AI Assistant"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Purpose</label>
+                  <input
+                    type="text"
+                    value={formData.purpose}
+                    onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                    className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="e.g., Real Estate Assistant"
+                  />
+                </div>
+              </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Greeting Message</label>
-              <textarea
-                value={formData.greeting}
-                onChange={(e) => setFormData({ ...formData, greeting: e.target.value })}
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="Hello! How can I help you today?"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Owner ID *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Slug</label>
                 <input
                   type="text"
-                  required
-                  value={formData.ownerId}
-                  onChange={(e) => setFormData({ ...formData, ownerId: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  placeholder="owner-123"
+                  value={formData.slug}
+                  onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                  className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="The slug of the replica"
                 />
               </div>
+
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
-                <select
-                  value={formData.model}
-                  onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                <label className="block text-sm font-medium text-gray-700 mb-2">Short Description</label>
+                <input
+                  type="text"
+                  value={formData.shortDescription}
+                  onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
+                  className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="Brief description of the replica's capabilities"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Greeting Message</label>
+                <textarea
+                  value={formData.greeting}
+                  onChange={(e) => setFormData({ ...formData, greeting: e.target.value })}
+                  rows={3}
+                  className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="Hello! How can I help you today?"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Owner ID *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.ownerId}
+                    onChange={(e) => setFormData({ ...formData, ownerId: e.target.value })}
+                    className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="owner-123"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
+                  <select
+                    value={formData.model}
+                    onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                    className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  >
+                    <option value="gpt-4o">GPT-4 Omni</option>
+                    <option value="gpt-5">GPT-5</option>
+                    <option value="gemini-2.5-pro">Gemini-2.5 Pro</option>
+                    <option value="claude-3-5-haiku-latest">Claude-3.5 Haiku</option>
+                    <option value="claude-3-7-sonnet-latest">Claude-3.7 Sonnet</option>
+                    <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">System Message</label>
+                <textarea
+                  value={formData.systemMessage}
+                  onChange={(e) => setFormData({ ...formData, systemMessage: e.target.value })}
+                  rows={4}
+                  className="w-full text-black px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="You are a helpful real estate assistant specializing in..."
+                />
+              </div> */}
+
+              <div className="flex space-x-3 pt-4">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                  disabled={isSubmitting}
                 >
-                  <option value="gpt-4o">GPT-4 Omni</option>
-                  <option value="gpt-4">GPT-4</option>
-                  <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
-                </select>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-400 transition-colors flex items-center justify-center space-x-2"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <span>Creating...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4" />
+                      <span>Create Replica</span>
+                    </>
+                  )}
+                </button>
               </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">System Message</label>
-              <textarea
-                value={formData.systemMessage}
-                onChange={(e) => setFormData({ ...formData, systemMessage: e.target.value })}
-                rows={4}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="You are a helpful real estate assistant specializing in..."
-              />
-            </div>
-
-            <div className="flex space-x-3 pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex-1 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-                disabled={isSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="flex-1 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-400 transition-colors flex items-center justify-center space-x-2"
-              >
-                {isSubmitting ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>Creating...</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-4 h-4" />
-                    <span>Create Replica</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </form>
+            </form>
+          </div>
         </div>
       </div>
     </div>
@@ -461,7 +550,7 @@ const KnowledgeBaseListModal = ({ isOpen, onClose, replica, onDeleteKB }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
-  const sensayAPI = new SensayAdminAPI('api-key', 'org-secret');
+  const sensayAPI = new SensayAdminAPI(import.meta.env.VITE_SENSY_API_KEY, import.meta.env.VITE_SENSY_ORGANIZATION_ID);
 
   useEffect(() => {
     if (isOpen && replica) {
@@ -600,7 +689,7 @@ const ReplicaAdminDashboard = () => {
   const [isKBListModalOpen, setIsKBListModalOpen] = useState(false);
   const [selectedReplica, setSelectedReplica] = useState(null);
 
-  const sensayAPI = new SensayAdminAPI('your-api-key', 'your-org-secret');
+  const sensayAPI = new SensayAdminAPI(import.meta.env.VITE_SENSY_API_KEY, import.meta.env.VITE_SENSY_ORGANIZATION_ID);
 
   useEffect(() => {
     loadReplicas();
@@ -687,14 +776,14 @@ const ReplicaAdminDashboard = () => {
                 placeholder="Search replicas..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="pl-10 pr-4 text-black py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               />
             </div>
             
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              className="px-3 text-black py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="all">All Status</option>
               <option value="active">Active</option>
@@ -799,7 +888,7 @@ const ReplicaAdminDashboard = () => {
                       <div className="flex items-center space-x-2">
                         <User className="w-4 h-4 text-gray-400" />
                         <span className="text-sm text-gray-600 truncate">
-                          {replica.owner_uuid.split('-')[0]}...
+                          {replica.ownerID}
                         </span>
                       </div>
                     </div>
@@ -808,10 +897,7 @@ const ReplicaAdminDashboard = () => {
                     <div className="col-span-2">
                       <div className="flex items-center space-x-2">
                         <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(replica.status)}`}>
-                          {replica.status}
-                        </span>
-                        <span className="text-xs text-gray-400">
-                          {replica.model}
+                          {replica.llm.model}
                         </span>
                       </div>
                     </div>
@@ -821,7 +907,7 @@ const ReplicaAdminDashboard = () => {
                       <div className="space-y-1">
                         <div className="flex items-center space-x-1 text-sm">
                           <MessageSquare className="w-3 h-3 text-gray-400" />
-                          <span className="text-gray-600">{replica.chat_count} chats</span>
+                          <span className="text-gray-600">{replica.chat_history_count} chats</span>
                         </div>
                         <div className="flex items-center space-x-1 text-sm">
                           <Database className="w-3 h-3 text-gray-400" />
@@ -911,9 +997,9 @@ const ReplicaAdminDashboard = () => {
             <div className="bg-white rounded-xl p-6 shadow-sm">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-600">Active Replicas</p>
+                  <p className="text-sm text-gray-600">Public Replicas</p>
                   <p className="text-2xl font-semibold text-gray-900">
-                    {replicas.filter(r => r.status === 'active').length}
+                    {replicas.filter(r => r.private === false).length}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
@@ -927,7 +1013,7 @@ const ReplicaAdminDashboard = () => {
                 <div>
                   <p className="text-sm text-gray-600">Total Chats</p>
                   <p className="text-2xl font-semibold text-gray-900">
-                    {replicas.reduce((sum, r) => sum + r.chat_count, 0)}
+                    {replicas.reduce((sum, r) => sum + r.chat_history_count, 0)}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -941,7 +1027,7 @@ const ReplicaAdminDashboard = () => {
                 <div>
                   <p className="text-sm text-gray-600">Knowledge Bases</p>
                   <p className="text-2xl font-semibold text-gray-900">
-                    {replicas.reduce((sum, r) => sum + r.kb_count, 0)}
+                    {replicas.reduce((sum, r) => sum + r?.chat_history_count, 0) ?? 0}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
