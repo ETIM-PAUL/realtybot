@@ -1,0 +1,986 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Plus, 
+  Upload, 
+  List, 
+  Edit3, 
+  Trash2, 
+  Eye, 
+  EyeOff, 
+  X, 
+  FileText, 
+  Brain, 
+  User, 
+  MessageSquare,
+  Settings,
+  Home,
+  Search,
+  Filter,
+  MoreVertical,
+  Clock,
+  Database
+} from 'lucide-react';
+
+// Mock Data
+const mockReplicas = [
+  {
+    uuid: '12345678-1234-1234-1234-123456789abc',
+    name: 'RealtyBot AI Assistant',
+    owner_uuid: 'owner-123',
+    private: false,
+    created_at: '2025-09-28T10:30:00Z',
+    short_description: 'Your multilingual real estate expert',
+    greeting: 'Hello! I\'m your AI real estate assistant.',
+    system_message: 'You are a helpful real estate assistant...',
+    model: 'gpt-4o',
+    purpose: 'Real Estate Assistant',
+    chat_count: 156,
+    kb_count: 5,
+    status: 'active'
+  },
+  {
+    uuid: '87654321-4321-4321-4321-987654321def',
+    name: 'Property Valuation Bot',
+    owner_uuid: 'owner-456',
+    private: true,
+    created_at: '2025-09-25T14:22:00Z',
+    short_description: 'Specialized in property valuation and market analysis',
+    greeting: 'Hi! I can help you with property valuations.',
+    system_message: 'You are an expert in property valuation...',
+    model: 'gpt-4',
+    purpose: 'Property Valuation',
+    chat_count: 89,
+    kb_count: 12,
+    status: 'active'
+  },
+  {
+    uuid: '11111111-2222-3333-4444-555555555555',
+    name: 'Legal Assistant Bot',
+    owner_uuid: 'owner-789',
+    private: true,
+    created_at: '2025-09-20T09:15:00Z',
+    short_description: 'Real estate legal guidance and documentation',
+    greeting: 'Welcome! I can assist with real estate legal matters.',
+    system_message: 'You provide legal guidance for real estate...',
+    model: 'gpt-4o',
+    purpose: 'Legal Assistant',
+    chat_count: 45,
+    kb_count: 8,
+    status: 'training'
+  }
+];
+
+const mockKnowledgeBases = [
+  {
+    id: 101,
+    replica_uuid: '12345678-1234-1234-1234-123456789abc',
+    filename: 'property_listings.pdf',
+    type: 'file',
+    status: 'READY',
+    created_at: '2025-09-27T15:30:00Z',
+    title: 'Property Listings Database',
+    description: 'Complete property listings for downtown area'
+  },
+  {
+    id: 102,
+    replica_uuid: '12345678-1234-1234-1234-123456789abc',
+    filename: null,
+    type: 'text',
+    status: 'READY',
+    created_at: '2025-09-26T12:00:00Z',
+    title: 'Real Estate FAQ',
+    description: 'Common questions and answers about real estate'
+  },
+  {
+    id: 103,
+    replica_uuid: '12345678-1234-1234-1234-123456789abc',
+    filename: 'market_analysis_2025.xlsx',
+    type: 'file',
+    status: 'PROCESSING',
+    created_at: '2025-09-28T08:45:00Z',
+    title: 'Market Analysis 2025',
+    description: 'Current market trends and analysis'
+  }
+];
+
+// Sensay API Integration
+class SensayAdminAPI {
+  constructor(apiKey, organizationSecret) {
+    this.apiKey = apiKey;
+    this.organizationSecret = organizationSecret;
+    this.baseUrl = 'https://api.sensay.io';
+  }
+
+  async createReplica(replicaData) {
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    return {
+      success: true,
+      uuid: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    };
+  }
+
+  async getReplicas() {
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 800));
+    return { success: true, items: mockReplicas, total: mockReplicas.length };
+  }
+
+  async getKnowledgeBases(replicaUuid) {
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    return {
+      success: true,
+      items: mockKnowledgeBases.filter(kb => kb.replica_uuid === replicaUuid)
+    };
+  }
+
+  async uploadKnowledgeBase(replicaUuid, file) {
+    // Simulate file upload
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    return { success: true, knowledgeBaseID: Date.now() };
+  }
+
+  async deleteKnowledgeBase(replicaUuid, kbId) {
+    // Simulate deletion
+    await new Promise(resolve => setTimeout(resolve, 800));
+    return { success: true };
+  }
+}
+
+// Components
+const CreateReplicaModal = ({ isOpen, onClose, onCreateReplica }) => {
+  const [formData, setFormData] = useState({
+    name: '',
+    purpose: '',
+    shortDescription: '',
+    greeting: '',
+    ownerId: '',
+    model: 'gpt-4o',
+    systemMessage: ''
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      await onCreateReplica(formData);
+      setFormData({
+        name: '',
+        purpose: '',
+        shortDescription: '',
+        greeting: '',
+        ownerId: '',
+        model: 'gpt-4o',
+        systemMessage: ''
+      });
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-semibold text-gray-900">Create New Replica</h3>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="e.g., RealtyBot AI Assistant"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Purpose</label>
+                <input
+                  type="text"
+                  value={formData.purpose}
+                  onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="e.g., Real Estate Assistant"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Short Description</label>
+              <input
+                type="text"
+                value={formData.shortDescription}
+                onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Brief description of the replica's capabilities"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">Greeting Message</label>
+              <textarea
+                value={formData.greeting}
+                onChange={(e) => setFormData({ ...formData, greeting: e.target.value })}
+                rows={3}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="Hello! How can I help you today?"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Owner ID *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.ownerId}
+                  onChange={(e) => setFormData({ ...formData, ownerId: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  placeholder="owner-123"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Model</label>
+                <select
+                  value={formData.model}
+                  onChange={(e) => setFormData({ ...formData, model: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="gpt-4o">GPT-4 Omni</option>
+                  <option value="gpt-4">GPT-4</option>
+                  <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">System Message</label>
+              <textarea
+                value={formData.systemMessage}
+                onChange={(e) => setFormData({ ...formData, systemMessage: e.target.value })}
+                rows={4}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                placeholder="You are a helpful real estate assistant specializing in..."
+              />
+            </div>
+
+            <div className="flex space-x-3 pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                disabled={isSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="flex-1 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-blue-400 transition-colors flex items-center justify-center space-x-2"
+              >
+                {isSubmitting ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    <span>Creating...</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4" />
+                    <span>Create Replica</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+
+  const handleFileSelect = (file) => {
+    if (file && file.size <= 50 * 1024 * 1024) { // 50MB limit
+      setSelectedFile(file);
+    } else {
+      alert('File size must be less than 50MB');
+    }
+  };
+
+  const handleDrag = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelect(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile || !replica) return;
+    
+    setIsUploading(true);
+    try {
+      await onUploadKB(replica.uuid, selectedFile);
+      setSelectedFile(null);
+      onClose();
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  if (!isOpen || !replica) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-md w-full">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-xl font-semibold text-gray-900">Add Knowledge Base</h3>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          <div className="mb-4">
+            <p className="text-sm text-gray-600 mb-2">
+              Upload knowledge base file for: <strong>{replica.name}</strong>
+            </p>
+            <p className="text-xs text-gray-500">
+              Supported formats: PDF, TXT, DOC, DOCX, XLS, XLSX (Max 50MB)
+            </p>
+          </div>
+
+          <div
+            className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+              dragActive
+                ? 'border-blue-500 bg-blue-50'
+                : selectedFile
+                ? 'border-green-500 bg-green-50'
+                : 'border-gray-300 hover:border-gray-400'
+            }`}
+            onDragEnter={handleDrag}
+            onDragLeave={handleDrag}
+            onDragOver={handleDrag}
+            onDrop={handleDrop}
+          >
+            {selectedFile ? (
+              <div className="space-y-2">
+                <FileText className="w-12 h-12 text-green-600 mx-auto" />
+                <p className="text-sm font-medium text-green-800">{selectedFile.name}</p>
+                <p className="text-xs text-gray-500">
+                  {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+                </p>
+                <button
+                  onClick={() => setSelectedFile(null)}
+                  className="text-sm text-red-600 hover:text-red-700"
+                >
+                  Remove file
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <Upload className="w-12 h-12 text-gray-400 mx-auto" />
+                <p className="text-gray-600">Drop your file here or</p>
+                <label className="inline-block px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 cursor-pointer transition-colors">
+                  <span>Browse files</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.txt,.doc,.docx,.xls,.xlsx"
+                    onChange={(e) => e.target.files && handleFileSelect(e.target.files[0])}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          <div className="flex space-x-3 pt-6">
+            <button
+              onClick={onClose}
+              className="flex-1 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+              disabled={isUploading}
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleUpload}
+              disabled={!selectedFile || isUploading}
+              className="flex-1 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 transition-colors flex items-center justify-center space-x-2"
+            >
+              {isUploading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <span>Uploading...</span>
+                </>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4" />
+                  <span>Upload</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const KnowledgeBaseListModal = ({ isOpen, onClose, replica, onDeleteKB }) => {
+  const [knowledgeBases, setKnowledgeBases] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const sensayAPI = new SensayAdminAPI('api-key', 'org-secret');
+
+  useEffect(() => {
+    if (isOpen && replica) {
+      loadKnowledgeBases();
+    }
+  }, [isOpen, replica]);
+
+  const loadKnowledgeBases = async () => {
+    setIsLoading(true);
+    try {
+      const response = await sensayAPI.getKnowledgeBases(replica.uuid);
+      setKnowledgeBases(response.items);
+    } catch (error) {
+      console.error('Error loading knowledge bases:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (kbId) => {
+    setDeletingId(kbId);
+    try {
+      await onDeleteKB(replica.uuid, kbId);
+      setKnowledgeBases(prev => prev.filter(kb => kb.id !== kbId));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'READY': return 'text-green-600 bg-green-100';
+      case 'PROCESSING': return 'text-yellow-600 bg-yellow-100';
+      case 'ERROR': return 'text-red-600 bg-red-100';
+      default: return 'text-gray-600 bg-gray-100';
+    }
+  };
+
+  if (!isOpen || !replica) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h3 className="text-xl font-semibold text-gray-900">Knowledge Bases</h3>
+              <p className="text-sm text-gray-600 mt-1">
+                Managing knowledge bases for: <strong>{replica.name}</strong>
+              </p>
+            </div>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+              <X className="w-6 h-6" />
+            </button>
+          </div>
+
+          {isLoading ? (
+            <div className="space-y-4">
+              {[...Array(3)].map((_, index) => (
+                <div key={index} className="animate-pulse">
+                  <div className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg">
+                    <div className="w-8 h-8 bg-gray-200 rounded"></div>
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                      <div className="h-3 bg-gray-200 rounded w-3/4"></div>
+                    </div>
+                    <div className="w-16 h-6 bg-gray-200 rounded"></div>
+                    <div className="w-8 h-8 bg-gray-200 rounded"></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : knowledgeBases.length === 0 ? (
+            <div className="text-center py-12">
+              <Database className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+              <p className="text-gray-500">No knowledge bases found</p>
+              <p className="text-sm text-gray-400 mt-2">
+                Upload your first knowledge base file to get started
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {knowledgeBases.map((kb) => (
+                <div key={kb.id} className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                  <div className="w-8 h-8 bg-blue-100 rounded flex items-center justify-center">
+                    <FileText className="w-4 h-4 text-blue-600" />
+                  </div>
+                  
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-medium text-gray-900 truncate">
+                      {kb.title || kb.filename || 'Untitled'}
+                    </h4>
+                    <p className="text-sm text-gray-500 truncate">
+                      {kb.description || 'No description'}
+                    </p>
+                    <div className="flex items-center space-x-4 mt-1 text-xs text-gray-400">
+                      <span>ID: {kb.id}</span>
+                      <span>Type: {kb.type}</span>
+                      <span>Created: {new Date(kb.created_at).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                  
+                  <div className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(kb.status)}`}>
+                    {kb.status}
+                  </div>
+                  
+                  <button
+                    onClick={() => handleDelete(kb.id)}
+                    disabled={deletingId === kb.id}
+                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    {deletingId === kb.id ? (
+                      <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+                    ) : (
+                      <Trash2 className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Main Admin Component
+const ReplicaAdminDashboard = () => {
+  const [replicas, setReplicas] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isKBModalOpen, setIsKBModalOpen] = useState(false);
+  const [isKBListModalOpen, setIsKBListModalOpen] = useState(false);
+  const [selectedReplica, setSelectedReplica] = useState(null);
+
+  const sensayAPI = new SensayAdminAPI('your-api-key', 'your-org-secret');
+
+  useEffect(() => {
+    loadReplicas();
+  }, []);
+
+  const loadReplicas = async () => {
+    setIsLoading(true);
+    try {
+      const response = await sensayAPI.getReplicas();
+      setReplicas(response.items);
+    } catch (error) {
+      console.error('Error loading replicas:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCreateReplica = async (formData) => {
+    const response = await sensayAPI.createReplica(formData);
+    if (response.success) {
+      await loadReplicas(); // Refresh the list
+    }
+  };
+
+  const handleUploadKB = async (replicaUuid, file) => {
+    const response = await sensayAPI.uploadKnowledgeBase(replicaUuid, file);
+    return response;
+  };
+
+  const handleDeleteKB = async (replicaUuid, kbId) => {
+    const response = await sensayAPI.deleteKnowledgeBase(replicaUuid, kbId);
+    return response;
+  };
+
+  const filteredReplicas = replicas.filter(replica => {
+    const matchesSearch = replica.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         replica.short_description.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || replica.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'active': return 'text-green-600 bg-green-100';
+      case 'training': return 'text-yellow-600 bg-yellow-100';
+      case 'inactive': return 'text-red-600 bg-red-100';
+      default: return 'text-gray-600 bg-gray-100';
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200 p-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center">
+              <Home className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-semibold text-gray-900">RealtyBot Admin</h1>
+              <p className="text-sm text-gray-500">Manage your AI replicas and knowledge bases</p>
+            </div>
+          </div>
+          
+          <button
+            onClick={() => setIsCreateModalOpen(true)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Replica</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Controls */}
+      <div className="bg-white border-b border-gray-200 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="relative">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search replicas..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </div>
+            
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active</option>
+              <option value="training">Training</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+          
+          <div className="text-sm text-gray-500">
+            {filteredReplicas.length} of {replicas.length} replicas
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="p-6">
+        {isLoading ? (
+          <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div className="animate-pulse">
+              <div className="px-6 py-4 border-b border-gray-200">
+                <div className="h-4 bg-gray-200 rounded w-32"></div>
+              </div>
+              {[...Array(5)].map((_, index) => (
+                <div key={index} className="px-6 py-4 border-b border-gray-200 last:border-b-0">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-8 h-8 bg-gray-200 rounded"></div>
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                      <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                    </div>
+                    <div className="w-16 h-6 bg-gray-200 rounded"></div>
+                    <div className="flex space-x-2">
+                      <div className="w-8 h-8 bg-gray-200 rounded"></div>
+                      <div className="w-8 h-8 bg-gray-200 rounded"></div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : filteredReplicas.length === 0 ? (
+          <div className="bg-white rounded-xl shadow-sm p-12 text-center">
+            <Brain className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <p className="text-gray-500 text-lg mb-2">No replicas found</p>
+            <p className="text-gray-400 mb-6">
+              {searchTerm ? 'Try adjusting your search criteria' : 'Create your first replica to get started'}
+            </p>
+            {!searchTerm && (
+              <button
+                onClick={() => setIsCreateModalOpen(true)}
+                className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2 mx-auto"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Create Your First Replica</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+            {/* Table Header */}
+            <div className="px-6 py-4 bg-gray-50 border-b border-gray-200">
+              <div className="grid grid-cols-12 gap-4 text-sm font-medium text-gray-700">
+                <div className="col-span-3">Replica</div>
+                <div className="col-span-2">Owner</div>
+                <div className="col-span-2">Status</div>
+                <div className="col-span-2">Usage</div>
+                <div className="col-span-2">Created</div>
+                <div className="col-span-1">Actions</div>
+              </div>
+            </div>
+
+            {/* Table Body */}
+            <div className="divide-y divide-gray-200">
+              {filteredReplicas.map((replica) => (
+                <div key={replica.uuid} className="px-6 py-4 hover:bg-gray-50 transition-colors">
+                  <div className="grid grid-cols-12 gap-4 items-center">
+                    {/* Replica Info */}
+                    <div className="col-span-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                          <Brain className="w-4 h-4 text-blue-600" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center space-x-2">
+                            <h3 className="font-medium text-gray-900 truncate">{replica.name}</h3>
+                            {replica.private ? (
+                              <EyeOff className="w-3 h-3 text-gray-400" />
+                            ) : (
+                              <Eye className="w-3 h-3 text-green-500" />
+                            )}
+                          </div>
+                          <p className="text-sm text-gray-500 truncate">{replica.short_description}</p>
+                          <p className="text-xs text-gray-400 truncate" title={replica.uuid}>
+                            {replica.uuid.split('-')[0]}...
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Owner */}
+                    <div className="col-span-2">
+                      <div className="flex items-center space-x-2">
+                        <User className="w-4 h-4 text-gray-400" />
+                        <span className="text-sm text-gray-600 truncate">
+                          {replica.owner_uuid.split('-')[0]}...
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Status */}
+                    <div className="col-span-2">
+                      <div className="flex items-center space-x-2">
+                        <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(replica.status)}`}>
+                          {replica.status}
+                        </span>
+                        <span className="text-xs text-gray-400">
+                          {replica.model}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Usage Stats */}
+                    <div className="col-span-2">
+                      <div className="space-y-1">
+                        <div className="flex items-center space-x-1 text-sm">
+                          <MessageSquare className="w-3 h-3 text-gray-400" />
+                          <span className="text-gray-600">{replica.chat_count} chats</span>
+                        </div>
+                        <div className="flex items-center space-x-1 text-sm">
+                          <Database className="w-3 h-3 text-gray-400" />
+                          <span className="text-gray-600">{replica.kb_count} KBs</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Created Date */}
+                    <div className="col-span-2">
+                      <div className="flex items-center space-x-1 text-sm text-gray-600">
+                        <Clock className="w-3 h-3 text-gray-400" />
+                        <span>{new Date(replica.created_at).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="col-span-1">
+                      <div className="flex items-center space-x-1">
+                        <button
+                          onClick={() => {
+                            setSelectedReplica(replica);
+                            setIsKBModalOpen(true);
+                          }}
+                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                          title="Add Knowledge Base"
+                        >
+                          <Upload className="w-4 h-4" />
+                        </button>
+                        
+                        <button
+                          onClick={() => {
+                            setSelectedReplica(replica);
+                            setIsKBListModalOpen(true);
+                          }}
+                          className="p-2 text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
+                          title="List Knowledge Bases"
+                        >
+                          <List className="w-4 h-4" />
+                        </button>
+                        
+                        <div className="relative group">
+                          <button className="p-2 text-gray-400 hover:bg-gray-50 rounded-lg transition-colors">
+                            <MoreVertical className="w-4 h-4" />
+                          </button>
+                          <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
+                            <div className="py-1 min-w-[120px]">
+                              <button className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center space-x-2">
+                                <Edit3 className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                              <button className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center space-x-2">
+                                <Settings className="w-3 h-3" />
+                                <span>Settings</span>
+                              </button>
+                              <button className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center space-x-2">
+                                <Trash2 className="w-3 h-3" />
+                                <span>Delete</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Stats Cards */}
+        {replicas.length > 0 && (
+          <div className="grid grid-cols-4 gap-6 mt-6">
+            <div className="bg-white rounded-xl p-6 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Total Replicas</p>
+                  <p className="text-2xl font-semibold text-gray-900">{replicas.length}</p>
+                </div>
+                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <Brain className="w-6 h-6 text-blue-600" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl p-6 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Active Replicas</p>
+                  <p className="text-2xl font-semibold text-gray-900">
+                    {replicas.filter(r => r.status === 'active').length}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <Eye className="w-6 h-6 text-green-600" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl p-6 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Total Chats</p>
+                  <p className="text-2xl font-semibold text-gray-900">
+                    {replicas.reduce((sum, r) => sum + r.chat_count, 0)}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <MessageSquare className="w-6 h-6 text-purple-600" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl p-6 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Knowledge Bases</p>
+                  <p className="text-2xl font-semibold text-gray-900">
+                    {replicas.reduce((sum, r) => sum + r.kb_count, 0)}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
+                  <Database className="w-6 h-6 text-yellow-600" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Modals */}
+      <CreateReplicaModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreateReplica={handleCreateReplica}
+      />
+
+      <AddKnowledgeBaseModal
+        isOpen={isKBModalOpen}
+        onClose={() => {
+          setIsKBModalOpen(false);
+          setSelectedReplica(null);
+        }}
+        replica={selectedReplica}
+        onUploadKB={handleUploadKB}
+      />
+
+      <KnowledgeBaseListModal
+        isOpen={isKBListModalOpen}
+        onClose={() => {
+          setIsKBListModalOpen(false);
+          setSelectedReplica(null);
+        }}
+        replica={selectedReplica}
+        onDeleteKB={handleDeleteKB}
+      />
+    </div>
+  );
+};
+
+export default ReplicaAdminDashboard;
