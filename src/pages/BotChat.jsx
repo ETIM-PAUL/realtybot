@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, Home, Calendar, Globe, MapPin, Bed, Bath, Square, DollarSign, Video, Phone, Mail, Clock, Star, Filter, X, User } from 'lucide-react';
-import { translations } from '../utils';
+import { formatContent, translations } from '../utils';
 import AccountModal from '../components/AccountModal';
 import PropertyCard from '../components/PropertyCard';
 import LanguageSelector from '../components/LanguageSelector';
@@ -43,74 +43,54 @@ const mockProperties = [
   class SensayAPI {
     constructor(apiKey) {
       this.apiKey = apiKey;
-      this.baseUrl = 'https://api.sensay.io';
+      this.baseUrl = 'https://api.sensay.io/v1';
     }
   
     async chatWithBot(message, userId, replicaUuid) {
-      // Simulate API call - replace with actual Sensay API integration
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      return this.generateBotResponse(message);
-    }
-  
-    generateBotResponse(message) {
-      const lowerMessage = message.toLowerCase();
+      try {
+          // Replace with your actual API endpoint
+          const response = await fetch(`${this.baseUrl}/replicas/28e10575-5705-4146-a431-1dcad09f1c56/chat/completions`, {
+            method: 'POST', // HTTP method
+            headers: {
+              'Content-Type': 'application/json',
+              'X-ORGANIZATION-SECRET':this.apiKey,
+              'X-USER-ID':userId,
+              'X-API-Version':"2025-03-25"
+            },
+            body: JSON.stringify(
+            {
+                "content":message,
+                "skip_chat_history":false,
+                "source":"web"
+            }
+              )
+          });
+
+          // Parse the JSON response
+          const data = await response.json();
+
+          console.log(data)
       
-      if (lowerMessage.includes('looking for') || lowerMessage.includes('find') || lowerMessage.includes('search')) {
-        return "I'll help you find the perfect property! Based on your criteria, I've found some great options. Let me show you what's available.";
-      }
+          // Check if the response is successful
+          if (!data.success) {
+            throw new Error(`HTTP error! Status: ${response.success}`);
+          }
       
-      if (lowerMessage.includes('tour') || lowerMessage.includes('visit') || lowerMessage.includes('schedule')) {
-        return "I'd be happy to schedule a tour for you! Would you prefer a virtual tour or an in-person visit? I have several time slots available.";
-      }
       
-      if (lowerMessage.includes('price') || lowerMessage.includes('cost')) {
-        return "I can help you understand the pricing and financing options. The properties I've shown range from $285k to $750k. Would you like me to explain the market analysis?";
-      }
-      
-      return "I'm here to help with all your real estate needs! I can assist with property searches, schedule tours, provide market insights, and connect you with our expert agents.";
-    }
-  }
-  
-  // Property Search Engine
-  class PropertySearchEngine {
-    static searchProperties(properties, criteria) {
-      return properties.filter(property => {
-        if (criteria.maxPrice && property.price > criteria.maxPrice) return false;
-        if (criteria.minPrice && property.price < criteria.minPrice) return false;
-        if (criteria.bedrooms && property.details.bedrooms < criteria.bedrooms) return false;
-        if (criteria.propertyType && property.details.propertyType !== criteria.propertyType) return false;
-        if (criteria.location && !property.location.city.toLowerCase().includes(criteria.location.toLowerCase())) return false;
-        return true;
-      });
-    }
-  
-    static parseCriteria(message) {
-      const criteria = {};
-      
-      // Price extraction
-      const priceMatch = message.match(/under\s+\$?(\d+(?:,\d{3})*(?:k|K)?)/i);
-      if (priceMatch) {
-        let price = parseFloat(priceMatch[1].replace(/,/g, ''));
-        if (priceMatch[1].toLowerCase().includes('k')) {
-          price *= 1000;
+          await new Promise(resolve => setTimeout(resolve, 1200));
+          // Return the data in a consistent format
+          return data.content;
+        } catch (error) {
+          // Handle errors
+          console.error('Error fetching replica KDB:', error);
+          return {
+            success: false,
+            error: error.message,
+          };
         }
-        criteria.maxPrice = price;
-      }
-      
-      // Bedroom extraction
-      const bedroomMatch = message.match(/(\d+)[-\s]*bedroom/i);
-      if (bedroomMatch) {
-        criteria.bedrooms = parseInt(bedroomMatch[1]);
-      }
-      
-      // Property type extraction
-      if (message.toLowerCase().includes('apartment')) criteria.propertyType = 'apartment';
-      if (message.toLowerCase().includes('house')) criteria.propertyType = 'house';
-      if (message.toLowerCase().includes('condo')) criteria.propertyType = 'condo';
-      
-      return criteria;
     }
   }
+
   
   // Main App Component
   const RealtyBotApp = () => {
@@ -118,16 +98,13 @@ const mockProperties = [
     const [inputMessage, setInputMessage] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [currentLanguage, setCurrentLanguage] = useState('en');
-    const [properties, setProperties] = useState(mockProperties);
-    const [filteredProperties, setFilteredProperties] = useState(mockProperties);
     const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
-    const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
     const [selectedProperty, setSelectedProperty] = useState(null);
     const [userDetails, setUserDetails] = useState(localStorage.getItem("user_details") ? JSON.parse(localStorage.getItem("user_details")) : {});
     const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
 
     const messagesEndRef = useRef(null);
-    const sensayAPI = new SensayAPI('your-api-key'); // Replace with actual API key
+    const sensayAPI = new SensayAPI(import.meta.env.VITE_SENSY_API_KEY); // Replace with actual API key
     
     const t = translations[currentLanguage];
   
@@ -163,29 +140,8 @@ const mockProperties = [
       setIsLoading(true);
   
       try {
-        // Check if this is a property search
-        const criteria = PropertySearchEngine.parseCriteria(inputMessage);
-        const hasSearchCriteria = Object.keys(criteria).length > 0;
-  
-        if (hasSearchCriteria) {
-          const searchResults = PropertySearchEngine.searchProperties(properties, criteria);
-          
-          const botResponse = {
-            id: (Date.now() + 1).toString(),
-            content: searchResults.length > 0 
-              ? `Great! I found ${searchResults.length} properties that match your criteria. Here are the top matches:`
-              : "I couldn't find properties matching your exact criteria. Let me show you some similar options:",
-            sender: 'bot',
-            timestamp: new Date(),
-            type: 'property',
-            data: searchResults.slice(0, 6)
-          };
-  
-          setMessages(prev => [...prev, botResponse]);
-          setFilteredProperties(searchResults);
-        } else {
           // Use Sensay API for general conversation
-          const botReply = await sensayAPI.chatWithBot(inputMessage, 'user123', 'replica-uuid');
+          const botReply = await sensayAPI.chatWithBot(inputMessage, userDetails?.id, 'replica-uuid');
           
           const botMessage = {
             id: (Date.now() + 1).toString(),
@@ -196,7 +152,6 @@ const mockProperties = [
           };
   
           setMessages(prev => [...prev, botMessage]);
-        }
       } catch (error) {
         console.error('Error sending message:', error);
         const errorMessage = {
@@ -284,7 +239,9 @@ const mockProperties = [
               </div>
             )}
             
-            <p className={`text-sm ${isBot ? "text-black" : "text-white"} leading-relaxed`}>{message.content}</p>
+            <div
+            style={{ lineHeight: "1.6", fontFamily: "Arial, sans-serif" }}
+            className={`text-md ${isBot ? "text-black" : "text-white"} leading-relaxed`} dangerouslySetInnerHTML={{ __html: formatContent(message.content) }}/>
             
             {message.type === 'property' && message.data && (
               <div className="mt-4 grid gap-4">
@@ -359,10 +316,10 @@ const mockProperties = [
                 <span>Logout</span>
             </button>
             }
-              <LanguageSelector
+              {/* <LanguageSelector
                 currentLang={currentLanguage}
                 onLanguageChange={handleLanguageChange}
-              />
+              /> */}
             </div>
           </div>
         </div>

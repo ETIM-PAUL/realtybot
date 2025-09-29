@@ -21,40 +21,8 @@ import {
   Database
 } from 'lucide-react';
 import { convertFileToBase64 } from '../utils';
+import { Dialog, DialogPanel, Tab } from '@headlessui/react';
 
-
-const mockKnowledgeBases = [
-  {
-    id: 101,
-    replica_uuid: '12345678-1234-1234-1234-123456789abc',
-    filename: 'property_listings.pdf',
-    type: 'file',
-    status: 'READY',
-    created_at: '2025-09-27T15:30:00Z',
-    title: 'Property Listings Database',
-    description: 'Complete property listings for downtown area'
-  },
-  {
-    id: 102,
-    replica_uuid: '12345678-1234-1234-1234-123456789abc',
-    filename: null,
-    type: 'text',
-    status: 'READY',
-    created_at: '2025-09-26T12:00:00Z',
-    title: 'Real Estate FAQ',
-    description: 'Common questions and answers about real estate'
-  },
-  {
-    id: 103,
-    replica_uuid: '12345678-1234-1234-1234-123456789abc',
-    filename: 'market_analysis_2025.xlsx',
-    type: 'file',
-    status: 'PROCESSING',
-    created_at: '2025-09-28T08:45:00Z',
-    title: 'Market Analysis 2025',
-    description: 'Current market trends and analysis'
-  }
-];
 
 // Sensay API Integration
 class SensayAdminAPI {
@@ -84,7 +52,7 @@ class SensayAdminAPI {
                 "ownerID":replicaData?.ownerId,
                 "private":false,
                 "slug":replicaData?.slug,
-                "suggestedQuestions":["I'm looking for a 3-bedroom apartment under $500k"],
+                "suggestedQuestions":["I need a listing with two bed"],
                 "llm":{
                     "model":replicaData?.model,
                     "systemMessage":"Concise, knowledgeable, empathetic and cheerful.",
@@ -152,6 +120,43 @@ class SensayAdminAPI {
       }
   }
 
+  async getUsageData() {
+    try {
+        // Replace with your actual API endpoint
+        const response = await fetch(`${this.baseUrl}/users/me/usage`, {
+          method: 'GET', // HTTP method
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ORGANIZATION-SECRET':this.apiKey,
+            'X-USER-ID':"undefined_joe",
+            'X-API-Version':"2025-03-25"
+          },
+        });
+
+        // Parse the JSON response
+        const data = await response.json();
+    
+        // Check if the response is successful
+        if (!data.success) {
+          throw new Error(`HTTP error! Status: ${response.success}`);
+        }
+    
+        // Return the data in a consistent format
+        return {
+          success: true,
+          conversations: data.conversations,
+          knowledgeBaseEntries: data.knowledgeBaseEntries
+        };
+      } catch (error) {
+        // Handle errors
+        console.error('Error fetching replicas:', error);
+        return {
+          success: false,
+          error: error.message,
+        };
+      }
+  }
+
   async getKnowledgeBases(replicaUuid) {
     try {
         // Replace with your actual API endpoint
@@ -189,7 +194,7 @@ class SensayAdminAPI {
       }
   }
 
-  async uploadKnowledgeBase(replicaUuid, file) {
+  async uploadKnowledgeBase(replicaUuid, link) {
     try {
         // Replace with your actual API endpoint
         const response = await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base`, {
@@ -202,8 +207,8 @@ class SensayAdminAPI {
           body: JSON.stringify(
             {
                 "title":"Listings in Newyork with their details",
-                "autoRefresh":false,
-                "filename":file?.name
+                "autoRefresh":true,
+                "url":link
             }
           )
         });
@@ -216,10 +221,6 @@ class SensayAdminAPI {
           throw new Error(`HTTP error! Status: ${response.success}`);
         }
 
-
-        convertFileToBase64(file)
-          .then(async base64 => {
-            console.log('Base64:', base64); // Log the Base64 string
             const response2 = await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base/${data?.results[0]?.knowledgeBaseID}`, {
                 method: 'PATCH', // HTTP method
                 headers: {
@@ -229,20 +230,25 @@ class SensayAdminAPI {
                 },
                 body: JSON.stringify(
                   {
+                    "title": "Listings Detail",
+                    "generatedTitle": "Property Listing Data for Multiple Luxury Properties",
+                    "summary": "This document provides detailed information for three distinct luxury property listings: a Luxurious Upper East Side Penthouse, a Brooklyn Heights Historic Townhouse, and a Tribeca Luxury High-Rise Condo. Each listing includes comprehensive data on its overview, location, property details, interior and exterior features, building and unit amenities, utilities, environmental and neighborhood context, media links, agent information, and financing details. The document aims to offer a complete picture of each property for potential buyers, covering everything from architectural style and finishes to local attractions and estimated monthly payments.",
                     "language": "en",
-                    "file": {
-                        "name": file?.name,
-                        "size": file?.size,
-                        "mimeType": file?.type,
-                        "screenshot": base64.replace(/^data:.*;base64,/, '')
-                      }
+                      "website": {
+                        "url": link,
+                        "links": [link],
+                        "title": "Listings Detail",
+                        "description": "This document provides detailed information for three distinct luxury property listings: a Luxurious Upper East Side Penthouse, a Brooklyn Heights Historic Townhouse, and a Tribeca Luxury High-Rise Condo. Each listing includes comprehensive data on its overview, location, property details, interior and exterior features, building and unit amenities, utilities, environmental and neighborhood context, media links, agent information, and financing details. The document aims to offer a complete picture of each property for potential buyers, covering everything from architectural style and finishes to local attractions and estimated monthly payments.",
+                        "autoRefresh": false,
+                        "screenshotURL": link,
+                        "screenshot": btoa(link)
+                    }
                   }
                 )
               });
         
             // Return the data in a consistent format
             this.getReplicas();
-          })
 
       } catch (error) {
         // Handle errors
@@ -469,6 +475,7 @@ const CreateReplicaModal = ({ isOpen, onClose, onCreateReplica }) => {
 
 const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
   const [selectedFile, setSelectedFile] = useState(null);
+  const [contentFileLink, setContentFileLink] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
@@ -501,12 +508,12 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
   };
 
   const handleUpload = async () => {
-    if (!selectedFile || !replica) return;
-    console.log(selectedFile)
+    if (!contentFileLink || !replica) return;
     setIsUploading(true);
     try {
-      await onUploadKB(replica.uuid, selectedFile);
+      await onUploadKB(replica.uuid, contentFileLink);
       setSelectedFile(null);
+      setContentFileLink(null);
       onClose();
     } finally {
       setIsUploading(false);
@@ -528,14 +535,14 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
 
           <div className="mb-4">
             <p className="text-sm text-gray-600 mb-2">
-              Upload knowledge base file for: <strong>{replica.name}</strong>
+              Add link for knowledge for: <strong>{replica.name}</strong>
             </p>
             <p className="text-xs text-gray-500">
-              Supported formats: PDF, TXT, DOC, DOCX, XLS, XLSX (Max 50MB)
+              Supported links: Youtube, Notion, Medium
             </p>
           </div>
 
-          <div
+          {/* <div
             className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
               dragActive
                 ? 'border-blue-500 bg-blue-50'
@@ -577,6 +584,16 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
                 </label>
               </div>
             )}
+          </div> */}
+
+          <div>
+            <input
+              type="text"
+              placeholder="Knowledge Base Link"
+              value={contentFileLink}
+              onChange={(e) => setContentFileLink(e.target.value)}
+              className="w-full px-4 py-2 border rounded-lg text-black focus:outline-none"
+            />
           </div>
 
           <div className="flex space-x-3 pt-6">
@@ -589,18 +606,18 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
             </button>
             <button
               onClick={handleUpload}
-              disabled={!selectedFile || isUploading}
+              disabled={!contentFileLink || isUploading}
               className="flex-1 py-3 cursor-pointer bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 transition-colors flex items-center justify-center space-x-2"
             >
               {isUploading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  <span>Uploading...</span>
+                  <span>Processing...</span>
                 </>
               ) : (
                 <>
                   <Upload className="w-4 h-4" />
-                  <span>Upload</span>
+                  <span>Process</span>
                 </>
               )}
             </button>
@@ -660,95 +677,105 @@ const KnowledgeBaseListModal = ({ isOpen, onClose, replica, onDeleteKB }) => {
   if (!isOpen || !replica) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h3 className="text-xl font-semibold text-gray-900">Knowledge Bases</h3>
-              <p className="text-sm text-gray-600 mt-1">
-                Managing knowledge bases for: <strong>{replica.name}</strong>
-              </p>
-            </div>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-              <X className="w-6 h-6" />
-            </button>
-          </div>
-
-          {isLoading ? (
-            <div className="space-y-4">
-              {[...Array(3)].map((_, index) => (
-                <div key={index} className="animate-pulse">
-                  <div className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg">
-                    <div className="w-8 h-8 bg-gray-200 rounded"></div>
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 bg-gray-200 rounded w-1/4"></div>
-                      <div className="h-3 bg-gray-200 rounded w-3/4"></div>
-                    </div>
-                    <div className="w-16 h-6 bg-gray-200 rounded"></div>
-                    <div className="w-8 h-8 bg-gray-200 rounded"></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : knowledgeBases.length === 0 ? (
-            <div className="text-center py-12">
-              <Database className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <p className="text-gray-500">No knowledge bases found</p>
-              <p className="text-sm text-gray-400 mt-2">
-                Upload your first knowledge base file to get started
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {knowledgeBases.map((kb) => (
-                <div key={kb.id} className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
-                  <div className="w-8 h-8 bg-blue-100 rounded flex items-center justify-center">
-                    <FileText className="w-4 h-4 text-blue-600" />
-                  </div>
-                  
-                  <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-gray-900 truncate">
-                      {kb.title || kb.filename || 'Untitled'}
-                    </h4>
-                    <p className="text-sm text-gray-500 truncate">
-                      {kb.summary || 'No description'}
+    <Dialog open={isOpen} as="div" className="relative z-10 focus:outline-none" onClose={onClose}>
+          <div className="fixed inset-0 z-10 bg-black opacity-50 w-screen overflow-y-auto">
+          <div className="flex min-h-full w-full items-center justify-center p-4">
+            <DialogPanel
+              transition
+              className="w-full max-w-xl rounded-xl p-6 backdrop-blur-2xl duration-300 ease-out data-closed:transform-[scale(95%)] data-closed:opacity-0"
+            >
+            <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto opacity-">
+                <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                    <div>
+                    <h3 className="text-xl font-semibold text-gray-900">Knowledge Bases</h3>
+                    <p className="text-sm text-gray-600 mt-1">
+                        Managing knowledge bases for: <strong>{replica.name}</strong>
                     </p>
-                    <div className="flex items-center space-x-4 mt-1 text-xs text-gray-400">
-                      <span>ID: {kb.id}</span>
-                      <span>Type: {kb.type}</span>
-                      <span>Created: {new Date(kb.createdAt).toLocaleDateString()}</span>
                     </div>
-                  </div>
-                  
-                  <div className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(kb.status)}`}>
-                    {kb.status}
-                  </div>
-                  
-                  <button
-                    onClick={() => handleDelete(kb.id)}
-                    disabled={deletingId === kb.id}
-                    className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                  >
-                    {deletingId === kb.id ? (
-                      <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
-                    ) : (
-                      <Trash2 className="w-4 h-4" />
-                    )}
-                  </button>
+                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+                    <X className="w-6 h-6" />
+                    </button>
                 </div>
-              ))}
+
+                {isLoading ? (
+                    <div className="space-y-4">
+                    {[...Array(3)].map((_, index) => (
+                        <div key={index} className="animate-pulse">
+                        <div className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg">
+                            <div className="w-8 h-8 bg-gray-200 rounded"></div>
+                            <div className="flex-1 space-y-2">
+                            <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                            <div className="h-3 bg-gray-200 rounded w-3/4"></div>
+                            </div>
+                            <div className="w-16 h-6 bg-gray-200 rounded"></div>
+                            <div className="w-8 h-8 bg-gray-200 rounded"></div>
+                        </div>
+                        </div>
+                    ))}
+                    </div>
+                ) : knowledgeBases.length === 0 ? (
+                    <div className="text-center py-12">
+                    <Database className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                    <p className="text-gray-500">No knowledge bases found</p>
+                    <p className="text-sm text-gray-400 mt-2">
+                        Upload your first knowledge base file to get started
+                    </p>
+                    </div>
+                ) : (
+                    <div className="space-y-3">
+                    {knowledgeBases.map((kb) => (
+                        <div key={kb.id} className="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                        <div className="w-8 h-8 bg-blue-100 rounded flex items-center justify-center">
+                            <FileText className="w-4 h-4 text-blue-600" />
+                        </div>
+                        
+                        <div className="flex-1 min-w-0">
+                            <h4 className="font-medium text-gray-900 truncate">
+                            {kb.title || kb.filename || 'Untitled'}
+                            </h4>
+                            <p className="text-sm text-gray-500 truncate">
+                            {kb.summary || 'No description'}
+                            </p>
+                            <div className="flex items-center space-x-4 mt-1 text-xs text-gray-400">
+                            <span>ID: {kb.id}</span>
+                            <span>Type: {kb.type}</span>
+                            <span>Created: {new Date(kb.createdAt).toLocaleDateString()}</span>
+                            </div>
+                        </div>
+                        
+                        <div className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(kb.status)}`}>
+                            {kb.status}
+                        </div>
+                        
+                        <button
+                            onClick={() => handleDelete(kb.id)}
+                            disabled={deletingId === kb.id}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                        >
+                            {deletingId === kb.id ? (
+                            <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div>
+                            ) : (
+                            <Trash2 className="w-4 h-4" />
+                            )}
+                        </button>
+                        </div>
+                    ))}
+                    </div>
+                )}
+                </div>
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+      </DialogPanel>
+          </div>
+          </div>
+        </Dialog>
   );
 };
 
 // Main Admin Component
 const ReplicaAdminDashboard = () => {
   const [replicas, setReplicas] = useState([]);
+  const [usageData, setUsageData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -758,10 +785,6 @@ const ReplicaAdminDashboard = () => {
   const [selectedReplica, setSelectedReplica] = useState(null);
 
   const sensayAPI = new SensayAdminAPI(import.meta.env.VITE_SENSY_API_KEY, import.meta.env.VITE_SENSY_ORGANIZATION_ID);
-
-  useEffect(() => {
-    loadReplicas();
-  }, []);
 
   const loadReplicas = async () => {
     setIsLoading(true);
@@ -775,6 +798,23 @@ const ReplicaAdminDashboard = () => {
     }
   };
 
+  const loadUsageData = async () => {
+    setIsLoading(true);
+    try {
+      const response = await sensayAPI.getUsageData();
+      setUsageData(response);
+    } catch (error) {
+      console.error('Error loading usage data:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReplicas();
+    loadUsageData();
+  }, []);
+
   const handleCreateReplica = async (formData) => {
     const response = await sensayAPI.createReplica(formData);
     if (response.success) {
@@ -782,8 +822,8 @@ const ReplicaAdminDashboard = () => {
     }
   };
 
-  const handleUploadKB = async (replicaUuid, file) => {
-    const response = await sensayAPI.uploadKnowledgeBase(replicaUuid, file);
+  const handleUploadKB = async (replicaUuid, link) => {
+    const response = await sensayAPI.uploadKnowledgeBase(replicaUuid, link);
     return response;
   };
 
@@ -1080,7 +1120,7 @@ const ReplicaAdminDashboard = () => {
                 <div>
                   <p className="text-sm text-gray-600">Total Chats</p>
                   <p className="text-2xl font-semibold text-gray-900">
-                    {replicas.reduce((sum, r) => sum + Number(r?.chat_history_count), 0) ?? 0}
+                    {usageData?.conversations?.currentMonthTotal}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
@@ -1094,7 +1134,7 @@ const ReplicaAdminDashboard = () => {
                 <div>
                   <p className="text-sm text-gray-600">Knowledge Bases</p>
                   <p className="text-2xl font-semibold text-gray-900">
-                    {replicas.reduce((sum, r) => sum + r?.chat_history_count, 0) ?? 0}
+                    {usageData?.knowledgeBaseEntries?.total}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">

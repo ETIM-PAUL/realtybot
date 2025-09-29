@@ -81,3 +81,14 @@ export async function convertFileToBase64(file) {
       reader.onerror = error => reject(error); // Reject on error
     });
   }
+  export function formatContent(content) {
+    return content
+      // turn **bold** into <b>
+      .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
+      // turn * list items into <li>
+      .replace(/^\* (.*)$/gm, "<li>$1</li>")
+      // add <ul> around consecutive <li>
+      .replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>")
+      // add <br> for newlines not part of a list
+      .replace(/\n(?!<ul>|<\/ul>)/g, "<br>");
+  }
