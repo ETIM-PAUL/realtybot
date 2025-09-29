@@ -1,7 +1,7 @@
 export const translations = {
     en: {
-      welcome: "Hello! 🏡 I'm RealtyBot, your AI real estate assistant. I can help you find properties, schedule tours, and answer questions. How can I help you today?",
-      searchPlaceholder: "Tell me what you're looking for... (e.g., 3-bedroom apartment under $500k)",
+      welcome: "Hi there! 👋 I'm your multi ligual virtual real estate assistant. I can show you listings, answer questions, give virtual tours, and book viewings—right here. What are you looking for today?",
+      searchPlaceholder: "Tell me what you're looking for... (e.g., 3-bedroom apartment under $500k) in your preferred language",
       send: "Send",
       properties: "Properties",
       tours: "Virtual Tours",

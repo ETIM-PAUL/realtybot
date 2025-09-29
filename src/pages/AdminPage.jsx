@@ -18,7 +18,8 @@ import {
   Filter,
   MoreVertical,
   Clock,
-  Database
+  Database,
+  Globe
 } from 'lucide-react';
 import { convertFileToBase64 } from '../utils';
 import { Dialog, DialogPanel, Tab } from '@headlessui/react';
@@ -207,8 +208,8 @@ class SensayAdminAPI {
           body: JSON.stringify(
             {
                 "title":"Listings in Newyork with their details",
-                "autoRefresh":true,
-                "url":link
+                "autoRefresh":false,
+                "filename":file?.name
             }
           )
         });
@@ -221,7 +222,8 @@ class SensayAdminAPI {
           throw new Error(`HTTP error! Status: ${response.success}`);
         }
 
-            const response2 = await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base/${data?.results[0]?.knowledgeBaseID}`, {
+
+        await fetch(`${this.baseUrl}/replicas/${replicaUuid}/knowledge-base/${data?.results[0]?.knowledgeBaseID}`, {
                 method: 'PATCH', // HTTP method
                 headers: {
                   'Content-Type': 'application/json',
@@ -232,17 +234,13 @@ class SensayAdminAPI {
                   {
                     "title": "Listings Detail",
                     "generatedTitle": "Property Listing Data for Multiple Luxury Properties",
-                    "summary": "This document provides detailed information for three distinct luxury property listings: a Luxurious Upper East Side Penthouse, a Brooklyn Heights Historic Townhouse, and a Tribeca Luxury High-Rise Condo. Each listing includes comprehensive data on its overview, location, property details, interior and exterior features, building and unit amenities, utilities, environmental and neighborhood context, media links, agent information, and financing details. The document aims to offer a complete picture of each property for potential buyers, covering everything from architectural style and finishes to local attractions and estimated monthly payments.",
                     "language": "en",
-                      "website": {
-                        "url": link,
-                        "links": [link],
-                        "title": "Listings Detail",
-                        "description": "This document provides detailed information for three distinct luxury property listings: a Luxurious Upper East Side Penthouse, a Brooklyn Heights Historic Townhouse, and a Tribeca Luxury High-Rise Condo. Each listing includes comprehensive data on its overview, location, property details, interior and exterior features, building and unit amenities, utilities, environmental and neighborhood context, media links, agent information, and financing details. The document aims to offer a complete picture of each property for potential buyers, covering everything from architectural style and finishes to local attractions and estimated monthly payments.",
-                        "autoRefresh": false,
-                        "screenshotURL": link,
-                        "screenshot": btoa(link)
-                    }
+                    "file": {
+                        "name": file?.name,
+                        "size": file?.size,
+                        "mimeType": "application/epub+zip",
+                        "screenshot": btoa(file)
+                      }
                   }
                 )
               });
@@ -329,8 +327,7 @@ const CreateReplicaModal = ({ isOpen, onClose, onCreateReplica }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50">
-      <div className="fixed inset-0 flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
         <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
           <div className="p-6">
             <div className="flex items-center justify-between mb-6">
@@ -469,13 +466,12 @@ const CreateReplicaModal = ({ isOpen, onClose, onCreateReplica }) => {
           </div>
         </div>
       </div>
-    </div>
   );
 };
 
 const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
   const [selectedFile, setSelectedFile] = useState(null);
-  const [contentFileLink, setContentFileLink] = useState(null);
+  const [kbContentLink, setKBContentLink] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
@@ -487,33 +483,13 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
     }
   };
 
-  const handleDrag = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFileSelect(e.dataTransfer.files[0]);
-    }
-  };
 
   const handleUpload = async () => {
-    if (!contentFileLink || !replica) return;
+    if (!kbContentLink || !replica) return;
     setIsUploading(true);
     try {
-      await onUploadKB(replica.uuid, contentFileLink);
-      setSelectedFile(null);
-      setContentFileLink(null);
+      await onUploadKB(replica.uuid, kbContentLink);
+      setKBContentLink(null);
       onClose();
     } finally {
       setIsUploading(false);
@@ -523,7 +499,7 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
   if (!isOpen || !replica) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="bg-white rounded-xl max-w-md w-full">
         <div className="p-6">
           <div className="flex items-center justify-between mb-6">
@@ -535,10 +511,10 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
 
           <div className="mb-4">
             <p className="text-sm text-gray-600 mb-2">
-              Add link for knowledge for: <strong>{replica.name}</strong>
+              Upload knowledge base file for: <strong>{replica.name}</strong>
             </p>
             <p className="text-xs text-gray-500">
-              Supported links: Youtube, Notion, Medium
+              Supported links: Medium, Notion, Youtube
             </p>
           </div>
 
@@ -586,15 +562,13 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
             )}
           </div> */}
 
-          <div>
             <input
-              type="text"
-              placeholder="Knowledge Base Link"
-              value={contentFileLink}
-              onChange={(e) => setContentFileLink(e.target.value)}
-              className="w-full px-4 py-2 border rounded-lg text-black focus:outline-none"
+            type="text"
+            placeholder="Enter Knowledge base content link"
+            value={kbContentLink}
+            onChange={(e) => setKBContentLink(e.target.value)}
+            className="w-full px-4 py-2 border rounded-lg text-black focus:outline-none"
             />
-          </div>
 
           <div className="flex space-x-3 pt-6">
             <button
@@ -606,8 +580,8 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
             </button>
             <button
               onClick={handleUpload}
-              disabled={!contentFileLink || isUploading}
-              className="flex-1 py-3 cursor-pointer bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 transition-colors flex items-center justify-center space-x-2"
+              disabled={!kbContentLink || isUploading}
+              className="flex-1 py-3 cursor-pointer disabled:cursor-not-allowed bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 transition-colors flex items-center justify-center space-x-2"
             >
               {isUploading ? (
                 <>
@@ -616,8 +590,8 @@ const AddKnowledgeBaseModal = ({ isOpen, onClose, replica, onUploadKB }) => {
                 </>
               ) : (
                 <>
-                  <Upload className="w-4 h-4" />
-                  <span>Process</span>
+                  <Globe className="w-4 h-4" />
+                  <span>Create and Train</span>
                 </>
               )}
             </button>
@@ -677,14 +651,8 @@ const KnowledgeBaseListModal = ({ isOpen, onClose, replica, onDeleteKB }) => {
   if (!isOpen || !replica) return null;
 
   return (
-    <Dialog open={isOpen} as="div" className="relative z-10 focus:outline-none" onClose={onClose}>
-          <div className="fixed inset-0 z-10 bg-black opacity-50 w-screen overflow-y-auto">
-          <div className="flex min-h-full w-full items-center justify-center p-4">
-            <DialogPanel
-              transition
-              className="w-full max-w-xl rounded-xl p-6 backdrop-blur-2xl duration-300 ease-out data-closed:transform-[scale(95%)] data-closed:opacity-0"
-            >
-            <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto opacity-">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+            <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto opacity-">
                 <div className="p-6">
                 <div className="flex items-center justify-between mb-6">
                     <div>
@@ -765,10 +733,7 @@ const KnowledgeBaseListModal = ({ isOpen, onClose, replica, onDeleteKB }) => {
                 )}
                 </div>
             </div>
-      </DialogPanel>
           </div>
-          </div>
-        </Dialog>
   );
 };
 
@@ -1056,27 +1021,6 @@ const ReplicaAdminDashboard = () => {
                           <List className="w-4 h-4" />
                         </button>
                         
-                        <div className="relative group">
-                          <button className="p-2 text-gray-400 hover:bg-gray-50 rounded-lg transition-colors">
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-                          <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-10 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all">
-                            <div className="py-1 min-w-[120px]">
-                              <button className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center space-x-2">
-                                <Edit3 className="w-3 h-3" />
-                                <span>Edit</span>
-                              </button>
-                              <button className="w-full px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 flex items-center space-x-2">
-                                <Settings className="w-3 h-3" />
-                                <span>Settings</span>
-                              </button>
-                              <button className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center space-x-2">
-                                <Trash2 className="w-3 h-3" />
-                                <span>Delete</span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -1118,7 +1062,7 @@ const ReplicaAdminDashboard = () => {
             <div className="bg-white rounded-xl p-6 shadow-sm">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-gray-600">Total Chats</p>
+                  <p className="text-sm text-gray-600">Total Conversations</p>
                   <p className="text-2xl font-semibold text-gray-900">
                     {usageData?.conversations?.currentMonthTotal}
                   </p>
